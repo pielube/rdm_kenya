@@ -3650,6 +3650,26 @@ def parse_cplex_sol_file(file_path, parameters_to_print):
     # Create DataFrame
     df = pd.DataFrame(data, columns=["Variable", "Details", "Value"])
     return df
+    
+def parse_cplex_objective_value(file_path):
+    """
+    Parses a CPLEX .sol file and extracts the objective value from the <header> tag.
+
+    Parameters:
+        file_path (str): Path to the .sol file.
+
+    Returns:
+        float or None: Objective value if found, otherwise None.
+    """
+    with open(file_path, 'r') as file:
+        for line in file:
+            line = line.strip()
+            if line.startswith("<header"):
+                match = re.search(r'objectiveValue="([^"]+)"', line)
+                if match:
+                    return float(match.group(1))
+                break
+    return None
 
 def parse_glpk_sol_file(file_path, parameters_to_print):
     """
@@ -3878,6 +3898,18 @@ def data_processor_new(output_file, model_structure, strategy, fut_id, solver, p
     
     # Transform the data
     df_output_sol = transform_output_sol_optimized(df, sheet_vars_structure, sheet_sets_structure, strategy, fut_id)
+    
+    if solver == 'cplex':
+        objective_value = parse_cplex_objective_value(output_file)
+        if objective_value is not None:
+            total_system_cost_df = pd.DataFrame([{
+                "Strategy": strategy,
+                "Future.ID": fut_id,
+                "TotalSystemCost": objective_value
+            }])
+            objective_output_file = output_file.replace('.sol', '_total_system_cost.csv')
+            total_system_cost_df.to_csv(objective_output_file, index=False)
+
 
     if output_file_type == 'csv':
         # Change the output name for the CSV
@@ -3912,8 +3944,9 @@ def data_processor_new(output_file, model_structure, strategy, fut_id, solver, p
     
     # Optionally delete the solver solution file
     if solver == 'cplex' or solver == 'cbc':
-        shutil.os.remove(output_file)
-        shutil.os.remove(output_file.replace('sol', 'lp'))
+        lp_file = output_file.replace('sol', 'lp')
+        if os.path.exists(lp_file):
+            shutil.os.remove(lp_file)
     elif solver == 'glpk':
         shutil.os.remove(output_file)
 

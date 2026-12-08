@@ -114,8 +114,8 @@ def calculate_npv_filtered(dataframe, new_column_name, parametervalue_column, ro
 
 def delete_files(file, solver):
     # Delete files
-    if file:
-        shutil.os.remove(file)
+    # if file:
+    #    shutil.os.remove(file)
     
     if solver == 'glpk':
         shutil.os.remove(file.replace('sol', 'glp'))        
